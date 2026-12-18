@@ -1,0 +1,15 @@
+# UK Christmas films
+
+Browse recent Christmas films on UK streaming services. The default order uses available Rotten Tomatoes critics’ scores and lists unranked films afterwards. Ties are ordered by title and release year. Film cards link to rating sources.
+
+## Refresh the public catalogue
+
+Run the metadata export and personal-use Tomatometer export from the source checkout. Keep both input files outside this repository.
+
+    python export_public.py PATH_TO_PUBLIC_METADATA_JSON PATH_TO_LOCAL_TOMATOMETER_JSON
+
+The script writes docs/catalogue.json with catalogue metadata, title links and the critics’ sort positions. Review that file before committing. GitHub Pages deploys the docs directory from main.
+
+Preview locally with the command below, then open http://localhost:8000.
+
+    python -m http.server 8000 --directory docs

@@ -1,0 +1,70 @@
+"""Build the web export from a public-metadata catalogue and local critic scores."""
+
+import argparse
+import json
+from pathlib import Path
+import re
+
+
+PUBLIC_FIELDS = (
+    "title", "year", "special", "services", "poster", "links", "genres",
+    "runtime", "tmdbRating",
+)
+HEADER_FIELDS = ("availabilityChecked", "recentFrom", "recentThrough")
+LINKS = {
+    "IMDb": re.compile(r"https://www\.imdb\.com/title/tt\d{7,10}/"),
+    "Rotten Tomatoes": re.compile(r"https://www\.rottentomatoes\.com/m/[a-z0-9_-]+", re.I),
+    "TMDB": re.compile(r"https://www\.themoviedb\.org/movie/[1-9]\d{0,9}"),
+}
+SERVICES = ("Netflix", "Prime Video", "HBO Max")
+POSTER = re.compile(r"https://image\.tmdb\.org/t/p/w342/[A-Za-z0-9]+\.(jpg|png|webp)")
+
+
+def load(path):
+    return json.loads(path.read_text(encoding="utf-8-sig"))
+
+
+def film_metadata(record):
+    film = {field: record[field] for field in PUBLIC_FIELDS}
+    film["links"] = {
+        name: url for name, url in film["links"].items()
+        if name in LINKS and isinstance(url, str) and LINKS[name].fullmatch(url)
+    }
+    if not isinstance(film["title"], str) or not film["title"].strip():
+        raise ValueError("Expected a nonempty public film title.")
+    if not all(service in SERVICES for service in film["services"]):
+        raise ValueError("Unexpected service in the public film catalogue.")
+    if film["poster"] is not None and not POSTER.fullmatch(film["poster"]):
+        raise ValueError("Unexpected poster URL in the public film catalogue.")
+    return film
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("catalogue", type=Path, help="Public metadata catalogue JSON")
+    parser.add_argument("scores", type=Path, help="Local Tomatometer export used to calculate order")
+    inputs = parser.parse_args()
+    source = load(inputs.catalogue)
+    scores = load(inputs.scores)["tomatometer"]
+    films = [film_metadata(record) for record in source["films"]]
+
+    ranked = []
+    for film in films:
+        score = scores.get(film["links"].get("Rotten Tomatoes"))
+        if type(score) is int and 0 <= score <= 100:
+            ranked.append((score, film))
+    ranked.sort(key=lambda item: (-item[0], item[1]["title"].casefold(), item[1]["year"]))
+    for position, (_, film) in enumerate(ranked, start=1):
+        film["criticsOrder"] = position
+
+    output = {key: source[key] for key in HEADER_FIELDS}
+    output["films"] = films
+    outpath = Path(__file__).resolve().parent / "docs" / "catalogue.json"
+    temporary = outpath.with_suffix(".tmp")
+    temporary.write_text(json.dumps(output, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n", encoding="utf-8", newline="\n")
+    temporary.replace(outpath)
+    print(f"Exported {len(films)} films with {len(ranked)} critics’ positions.")
+
+
+if __name__ == "__main__":
+    main()
