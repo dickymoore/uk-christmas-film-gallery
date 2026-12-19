@@ -18,6 +18,17 @@ LINKS = {
     "BBFC": re.compile(r"https://www\.bbfc\.co\.uk/release/[a-z0-9-]+", re.I),
 }
 BBFC_RATINGS = ("U", "PG", "12A", "12", "15", "18", "R18")
+STREAMING_RATING = re.compile(r"(?:U|PG|12A|12|15|18|R18|ALL|(?:[0-9]|1[0-8])\+)")
+STREAMING_RATING_LINKS = {
+    "Netflix": r"https://www\.netflix\.com/gb/title/\d+",
+    "Prime Video": r"https://www\.primevideo\.com/detail/[A-Z0-9]{10,26}\?tr=gb",
+    "Disney+": r"https://www\.disneyplus\.com/en-gb/(?:browse/entity-[A-Za-z0-9-]+|movies/[A-Za-z0-9/_-]+)",
+    "Apple TV": r"https://tv\.apple\.com/gb/movie/[A-Za-z0-9_-]+/umc\.cmc\.[A-Za-z0-9]+",
+    "NOW": r"https://www\.nowtv\.com/watch/[A-Za-z0-9/_-]+",
+    "Sky": r"https://www\.sky\.com/watch/(?:programme|title)/[A-Za-z0-9/_-]+",
+    "BBC iPlayer": r"https://www\.bbc\.co\.uk/iplayer/(?:episode|programme)/[A-Za-z0-9/_-]+",
+    "HBO Max": r"https://www\.hbomax\.com/gb/[A-Za-z0-9/_-]+",
+}
 SERVICES = ("Netflix", "Prime Video", "HBO Max", "Disney+", "Apple TV", "NOW", "BBC iPlayer")
 POSTER = re.compile(r"https://image\.tmdb\.org/t/p/w342/[A-Za-z0-9]+\.(jpg|png|webp)")
 
@@ -36,6 +47,13 @@ def film_metadata(record):
         film["bbfcRating"] = record["bbfcRating"]
     else:
         film["links"].pop("BBFC", None)
+    streaming = []
+    for item in record.get("streamingAgeRatings", []):
+        source, rating, url = item["source"], item["rating"], item["url"]
+        if source in STREAMING_RATING_LINKS and STREAMING_RATING.fullmatch(rating) and re.fullmatch(STREAMING_RATING_LINKS[source], url):
+            streaming.append({"source": source, "rating": rating, "url": url})
+    if streaming:
+        film["streamingAgeRatings"] = streaming
     if not isinstance(film["title"], str) or not film["title"].strip():
         raise ValueError("Expected a nonempty public film title.")
     if not all(service in SERVICES for service in film["services"]):

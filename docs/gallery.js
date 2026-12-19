@@ -22,8 +22,18 @@ const serviceChoices = get("service-choices");
 const certificateChoices = get("certificate-choices");
 const showHidden = get("show-hidden");
 const preferencesKey = "uk-christmas-gallery.preferences.v2";
-const certificateOrder = ["U", "PG", "12A", "12", "15", "18", "R18", "Not listed"];
-const ageRating = (film) => film.bbfcRating || film.ukCertificate || "Not listed";
+const certificateOrder = [
+  "ALL", "U", "PG", ...Array.from({length: 19}, (_, age) => {
+    const label = age + "+";
+    return age === 12 ? ["12", "12A", label] : age === 15 || age === 18 ? [String(age), label] : label;
+  }).flat(), "R18", "Not listed",
+];
+function ageRatings(film) {
+  const ratings = (film.streamingAgeRatings || []).map(item => item.rating);
+  const certificate = film.bbfcRating || film.ukCertificate;
+  if (certificate) ratings.push(certificate);
+  return ratings.length ? ratings : ["Not listed"];
+}
 const batchSize = 30;
 const collator = new Intl.Collator("en-GB", { sensitivity: "base", numeric: true });
 const normalise = (title) => title.normalize("NFKD").replace(/\p{Mark}/gu, "").toLowerCase();
@@ -124,6 +134,13 @@ function filmCard(film) {
     link.setAttribute("aria-label", film.title + " on " + link.textContent);
     card.querySelector(".title-links").append(link);
   }
+  for (const {source, rating, url} of film.streamingAgeRatings || []) {
+    const link = document.createElement("a");
+    link.href = url;
+    link.textContent = source + " " + rating;
+    link.setAttribute("aria-label", film.title + " age rating on " + source + " " + rating);
+    card.querySelector(".title-links").append(link);
+  }
   const visibility = card.querySelector(".film-visibility");
   const name = showingHidden ? "Unhide" : "Hide";
   visibility.textContent = name;
@@ -203,7 +220,7 @@ function applyFilters(limit = batchSize) {
     inScope(film, scope) &&
     (!query || normalise(film.title).includes(query)) &&
     (!selectedServices.size || film.services.some(service => selectedServices.has(service))) &&
-    (!selectedCertificates.size || selectedCertificates.has(ageRating(film))) &&
+    (!selectedCertificates.size || ageRatings(film).some(value => selectedCertificates.has(value))) &&
     (!year || year === film.year) &&
     (!genre || film.genres.includes(genre)) &&
     (!maximumRuntime || (film.runtime !== null && film.runtime <= maximumRuntime)) &&
@@ -261,7 +278,6 @@ async function start() {
       catalogue = data.catalogue;
       personalScores = data.scores.tomatometer;
       get("tomatometer-filter").hidden = false;
-      get("certificate-title").textContent = "BBFC and UK age ratings";
     } else {
       const response = await fetch("catalogue.json");
       if (!response.ok) throw new Error("Catalogue HTTP " + response.status);
@@ -272,7 +288,7 @@ async function start() {
     get("snapshot").textContent = (embedded ? "Personal gallery · " : "") + "Catalogue updated " + checked;
     addHeroPosters();
     populateCheckboxes(serviceChoices, catalogue.services, selectedServices);
-    const available = new Set(catalogue.films.map(ageRating));
+    const available = new Set(catalogue.films.flatMap(ageRatings));
     if (certificateOrder.some(value => value !== "Not listed" && available.has(value))) {
       for (const value of selectedCertificates) {
         if (!available.has(value)) selectedCertificates.delete(value);
