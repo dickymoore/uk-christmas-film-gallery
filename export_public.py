@@ -15,7 +15,9 @@ LINKS = {
     "IMDb": re.compile(r"https://www\.imdb\.com/title/tt\d{7,10}/"),
     "Rotten Tomatoes": re.compile(r"https://www\.rottentomatoes\.com/m/[a-z0-9_-]+", re.I),
     "TMDB": re.compile(r"https://www\.themoviedb\.org/movie/[1-9]\d{0,9}"),
+    "BBFC": re.compile(r"https://www\.bbfc\.co\.uk/release/[a-z0-9-]+", re.I),
 }
+BBFC_RATINGS = ("U", "PG", "12A", "12", "15", "18", "R18")
 SERVICES = ("Netflix", "Prime Video", "HBO Max", "Disney+", "Apple TV", "NOW", "BBC iPlayer")
 POSTER = re.compile(r"https://image\.tmdb\.org/t/p/w342/[A-Za-z0-9]+\.(jpg|png|webp)")
 
@@ -30,6 +32,10 @@ def film_metadata(record):
         name: url for name, url in film["links"].items()
         if name in LINKS and isinstance(url, str) and LINKS[name].fullmatch(url)
     }
+    if record.get("bbfcRating") in BBFC_RATINGS and "BBFC" in film["links"]:
+        film["bbfcRating"] = record["bbfcRating"]
+    else:
+        film["links"].pop("BBFC", None)
     if not isinstance(film["title"], str) or not film["title"].strip():
         raise ValueError("Expected a nonempty public film title.")
     if not all(service in SERVICES for service in film["services"]):

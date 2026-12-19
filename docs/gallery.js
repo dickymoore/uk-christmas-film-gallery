@@ -23,6 +23,7 @@ const certificateChoices = get("certificate-choices");
 const showHidden = get("show-hidden");
 const preferencesKey = "uk-christmas-gallery.preferences.v2";
 const certificateOrder = ["U", "PG", "12A", "12", "15", "18", "R18", "Not listed"];
+const ageRating = (film) => film.bbfcRating || film.ukCertificate || "Not listed";
 const batchSize = 30;
 const collator = new Intl.Collator("en-GB", { sensitivity: "base", numeric: true });
 const normalise = (title) => title.normalize("NFKD").replace(/\p{Mark}/gu, "").toLowerCase();
@@ -92,7 +93,7 @@ function filmCard(film) {
   card.querySelector(".film-meta").textContent = [
     film.year,
     film.runtime && film.runtime + " min",
-    film.ukCertificate,
+    !film.bbfcRating && film.ukCertificate && "UK " + film.ukCertificate,
     film.special && "TV special",
   ].filter(Boolean).join(" · ");
   const image = card.querySelector("img");
@@ -117,7 +118,9 @@ function filmCard(film) {
     const link = document.createElement("a");
     link.href = url;
     const critics = publisher === "Rotten Tomatoes" ? personalScores?.[url] : undefined;
-    link.textContent = critics === undefined ? publisher : publisher + " · " + critics + "%";
+    link.textContent = publisher;
+    if (publisher === "BBFC") link.textContent = "BBFC " + film.bbfcRating;
+    if (critics !== undefined) link.textContent += " · " + critics + "%";
     link.setAttribute("aria-label", film.title + " on " + link.textContent);
     card.querySelector(".title-links").append(link);
   }
@@ -200,7 +203,7 @@ function applyFilters(limit = batchSize) {
     inScope(film, scope) &&
     (!query || normalise(film.title).includes(query)) &&
     (!selectedServices.size || film.services.some(service => selectedServices.has(service))) &&
-    (!selectedCertificates.size || selectedCertificates.has(film.ukCertificate || "Not listed")) &&
+    (!selectedCertificates.size || selectedCertificates.has(ageRating(film))) &&
     (!year || year === film.year) &&
     (!genre || film.genres.includes(genre)) &&
     (!maximumRuntime || (film.runtime !== null && film.runtime <= maximumRuntime)) &&
@@ -258,6 +261,7 @@ async function start() {
       catalogue = data.catalogue;
       personalScores = data.scores.tomatometer;
       get("tomatometer-filter").hidden = false;
+      get("certificate-title").textContent = "BBFC and UK age ratings";
     } else {
       const response = await fetch("catalogue.json");
       if (!response.ok) throw new Error("Catalogue HTTP " + response.status);
@@ -268,8 +272,8 @@ async function start() {
     get("snapshot").textContent = (embedded ? "Personal gallery · " : "") + "Catalogue updated " + checked;
     addHeroPosters();
     populateCheckboxes(serviceChoices, catalogue.services, selectedServices);
-    if (embedded && catalogue.films.some(film => film.ukCertificate)) {
-      const available = new Set(catalogue.films.map(film => film.ukCertificate || "Not listed"));
+    const available = new Set(catalogue.films.map(ageRating));
+    if (certificateOrder.some(value => value !== "Not listed" && available.has(value))) {
       for (const value of selectedCertificates) {
         if (!available.has(value)) selectedCertificates.delete(value);
       }
