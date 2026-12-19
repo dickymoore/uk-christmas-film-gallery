@@ -10,6 +10,7 @@ const fields = {
   genre: get("genre"),
   runtime: get("runtime"),
   rating: get("rating"),
+  tomatometer: get("tomatometer"),
 };
 const resultCount = get("result-count");
 const heading = get("results-title");
@@ -18,29 +19,39 @@ const template = get("film-card");
 const loadMore = get("load-more");
 const reset = get("reset");
 const serviceChoices = get("service-choices");
+const certificateChoices = get("certificate-choices");
 const showHidden = get("show-hidden");
-const preferencesKey = "uk-christmas-gallery.preferences.v1";
+const preferencesKey = "uk-christmas-gallery.preferences.v2";
+const certificateOrder = ["U", "PG", "12A", "12", "15", "18", "R18", "Not listed"];
 const batchSize = 30;
 const collator = new Intl.Collator("en-GB", { sensitivity: "base", numeric: true });
 const normalise = (title) => title.normalize("NFKD").replace(/\p{Mark}/gu, "").toLowerCase();
 
 let catalogue;
+let personalScores;
 let activeResults = [];
 let displayed = 0;
 let showingHidden = false;
 const preferences = readPreferences();
 const hiddenFilms = new Set(preferences.hiddenFilms);
-const excludedServices = new Set(preferences.excludedServices);
+const selectedServices = new Set(preferences.selectedServices);
+const selectedCertificates = new Set(preferences.selectedCertificates);
+const checkboxGroups = new Map([
+  [serviceChoices, selectedServices],
+  [certificateChoices, selectedCertificates],
+]);
 
 function readPreferences() {
   try {
     const saved = JSON.parse(localStorage.getItem(preferencesKey));
+    const previous = saved ?? JSON.parse(localStorage.getItem("uk-christmas-gallery.preferences.v1"));
     return {
-      hiddenFilms: Array.isArray(saved?.hiddenFilms) ? saved.hiddenFilms : [],
-      excludedServices: Array.isArray(saved?.excludedServices) ? saved.excludedServices : [],
+      hiddenFilms: Array.isArray(previous?.hiddenFilms) ? previous.hiddenFilms : [],
+      selectedServices: Array.isArray(saved?.selectedServices) ? saved.selectedServices : [],
+      selectedCertificates: Array.isArray(saved?.selectedCertificates) ? saved.selectedCertificates : [],
     };
   } catch {
-    return { hiddenFilms: [], excludedServices: [] };
+    return { hiddenFilms: [], selectedServices: [], selectedCertificates: [] };
   }
 }
 
@@ -48,7 +59,8 @@ function savePreferences() {
   try {
     localStorage.setItem(preferencesKey, JSON.stringify({
       hiddenFilms: [...hiddenFilms],
-      excludedServices: [...excludedServices],
+      selectedServices: [...selectedServices],
+      selectedCertificates: [...selectedCertificates],
     }));
   } catch {
     // The controls still work in the current tab if storage is blocked.
@@ -60,16 +72,16 @@ function filmKey(film) {
     JSON.stringify([film.title, film.year]);
 }
 
-function populateServices() {
-  for (const service of catalogue.services) {
+function populateCheckboxes(container, choices, selected) {
+  for (const choice of choices) {
     const label = document.createElement("label");
     label.className = "service-choice";
     const box = document.createElement("input");
     box.type = "checkbox";
-    box.value = service;
-    box.checked = !excludedServices.has(service);
-    label.append(box, service);
-    serviceChoices.append(label);
+    box.value = choice;
+    box.checked = selected.has(choice);
+    label.append(box, choice);
+    container.append(label);
   }
 }
 
@@ -80,6 +92,7 @@ function filmCard(film) {
   card.querySelector(".film-meta").textContent = [
     film.year,
     film.runtime && film.runtime + " min",
+    film.ukCertificate,
     film.special && "TV special",
   ].filter(Boolean).join(" · ");
   const image = card.querySelector("img");
@@ -103,8 +116,9 @@ function filmCard(film) {
   for (const [publisher, url] of Object.entries(film.links)) {
     const link = document.createElement("a");
     link.href = url;
-    link.textContent = publisher;
-    link.setAttribute("aria-label", film.title + " on " + publisher);
+    const critics = publisher === "Rotten Tomatoes" ? personalScores?.[url] : undefined;
+    link.textContent = critics === undefined ? publisher : publisher + " · " + critics + "%";
+    link.setAttribute("aria-label", film.title + " on " + link.textContent);
     card.querySelector(".title-links").append(link);
   }
   const visibility = card.querySelector(".film-visibility");
@@ -141,9 +155,7 @@ function appendResults(limit = batchSize) {
     resultCount.textContent = total + suffix + years +
       (displayed < activeResults.length ? " · Showing " + displayed : "");
   } else {
-    resultCount.textContent = !showingHidden && catalogue.services.every(service => excludedServices.has(service))
-      ? "Tick a streaming service to see its films."
-      : "No films match these filters.";
+    resultCount.textContent = "No films match these filters.";
   }
 }
 
@@ -177,6 +189,8 @@ function applyFilters(limit = batchSize) {
   const year = Number(fields.year.value);
   const maximumRuntime = Number(fields.runtime.value);
   const minimumRating = Number(fields.rating.value);
+  const minimumCritics = personalScores && fields.tomatometer.validity.valid
+    ? fields.tomatometer.valueAsNumber : NaN;
   const sort = fields.sort.value;
   const byTitle = (a, b) => collator.compare(a.title, b.title) || a.year - b.year;
 
@@ -185,15 +199,20 @@ function applyFilters(limit = batchSize) {
     : !hiddenFilms.has(filmKey(film)) &&
     inScope(film, scope) &&
     (!query || normalise(film.title).includes(query)) &&
-    film.services.some(service => !excludedServices.has(service)) &&
+    (!selectedServices.size || film.services.some(service => selectedServices.has(service))) &&
+    (!selectedCertificates.size || selectedCertificates.has(film.ukCertificate || "Not listed")) &&
     (!year || year === film.year) &&
     (!genre || film.genres.includes(genre)) &&
     (!maximumRuntime || (film.runtime !== null && film.runtime <= maximumRuntime)) &&
-    (!minimumRating || (film.tmdbRating !== null && film.tmdbRating >= minimumRating))
+    (!minimumRating || (film.tmdbRating !== null && film.tmdbRating >= minimumRating)) &&
+    (Number.isNaN(minimumCritics) || personalScores[film.links["Rotten Tomatoes"]] >= minimumCritics)
   );
   const order = {
     rating: (a, b) => (b.tmdbRating ?? -1) - (a.tmdbRating ?? -1) || byTitle(a, b),
-    critics: (a, b) => (a.criticsOrder ?? Infinity) - (b.criticsOrder ?? Infinity) || byTitle(a, b),
+    critics: personalScores
+      ? (a, b) => (personalScores[b.links["Rotten Tomatoes"]] ?? -1) -
+        (personalScores[a.links["Rotten Tomatoes"]] ?? -1) || byTitle(a, b)
+      : (a, b) => (a.criticsOrder ?? Infinity) - (b.criticsOrder ?? Infinity) || byTitle(a, b),
     year: (a, b) => b.year - a.year || byTitle(a, b),
     title: byTitle,
     runtime: (a, b) => (a.runtime ?? Infinity) - (b.runtime ?? Infinity) || byTitle(a, b),
@@ -205,8 +224,8 @@ function applyFilters(limit = batchSize) {
     all: "Films and specials",
   }[scope];
   reset.hidden = showingHidden || (![
-    query, genre, year, maximumRuntime, minimumRating,
-  ].some(Boolean) && scope === "recent" && sort === "critics");
+    query, genre, year, maximumRuntime, minimumRating, selectedServices.size, selectedCertificates.size,
+  ].some(Boolean) && Number.isNaN(minimumCritics) && scope === "recent" && sort === "critics");
   showHidden.hidden = hiddenFilms.size === 0;
   showHidden.textContent = showingHidden ? "Back to films" : "View hidden (" + hiddenFilms.size + ")";
   showHidden.setAttribute("aria-pressed", String(showingHidden));
@@ -233,24 +252,45 @@ function addHeroPosters() {
 
 async function start() {
   try {
-    const response = await fetch("catalogue.json");
-    if (!response.ok) throw new Error("Catalogue HTTP " + response.status);
-    catalogue = await response.json();
+    const embedded = get("personal-catalogue");
+    if (embedded) {
+      const data = JSON.parse(embedded.textContent);
+      catalogue = data.catalogue;
+      personalScores = data.scores.tomatometer;
+      get("tomatometer-filter").hidden = false;
+    } else {
+      const response = await fetch("catalogue.json");
+      if (!response.ok) throw new Error("Catalogue HTTP " + response.status);
+      catalogue = await response.json();
+    }
     const checked = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" })
       .format(new Date(catalogue.availabilityChecked + "T00:00:00Z"));
-    get("snapshot").textContent = "Catalogue updated " + checked;
+    get("snapshot").textContent = (embedded ? "Personal gallery · " : "") + "Catalogue updated " + checked;
     addHeroPosters();
-    populateServices();
+    populateCheckboxes(serviceChoices, catalogue.services, selectedServices);
+    if (embedded && catalogue.films.some(film => film.ukCertificate)) {
+      const available = new Set(catalogue.films.map(film => film.ukCertificate || "Not listed"));
+      for (const value of selectedCertificates) {
+        if (!available.has(value)) selectedCertificates.delete(value);
+      }
+      populateCheckboxes(certificateChoices, certificateOrder.filter(value => available.has(value)), selectedCertificates);
+      get("certificate-filters").hidden = false;
+      get("checkbox-filters").classList.add("with-certificates");
+    } else {
+      selectedCertificates.clear();
+    }
     refreshSecondaryChoices();
     get("filter-choices").disabled = false;
     applyFilters();
     fields.query.addEventListener("input", () => applyFilters());
+    fields.tomatometer.addEventListener("input", () => applyFilters());
     filters.addEventListener("change", (event) => {
       if (event.target === fields.query) return;
       if (event.target === fields.scope) refreshSecondaryChoices();
-      if (serviceChoices.contains(event.target)) {
-        if (event.target.checked) excludedServices.delete(event.target.value);
-        else excludedServices.add(event.target.value);
+      const selected = checkboxGroups.get(event.target.parentElement?.parentElement);
+      if (selected) {
+        if (event.target.checked) selected.add(event.target.value);
+        else selected.delete(event.target.value);
         savePreferences();
       }
       showingHidden = false;
@@ -264,9 +304,8 @@ async function start() {
     });
     reset.addEventListener("click", () => {
       filters.reset();
-      for (const box of serviceChoices.querySelectorAll("input")) {
-        box.checked = !excludedServices.has(box.value);
-      }
+      for (const selected of checkboxGroups.values()) selected.clear();
+      savePreferences();
       refreshSecondaryChoices();
       applyFilters();
       fields.query.focus();

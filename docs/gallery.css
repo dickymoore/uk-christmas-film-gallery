@@ -38,8 +38,14 @@ h1 span { color: var(--gold); }
 .filters { position: relative; margin-top: -1.35rem; padding: 1.2rem 1.35rem .85rem; background: var(--paper); border: 1px solid var(--border); border-radius: 15px; box-shadow: 0 9px 22px #203d2910; }
 fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .filter-primary { display: grid; grid-template-columns: 1.6fr repeat(2, 1fr); gap: .9rem; }
-.streaming-filters { margin-top: .9rem; }
-.streaming-filters legend { font-size: .81rem; font-weight: 700; padding: 0; }
+.checkbox-filters { display: grid; gap: .9rem; margin-top: .9rem; }
+.checkbox-filters.with-certificates { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.checkbox-filters fieldset { border: 1px solid var(--border); border-radius: 9px; padding: .3rem .65rem .55rem; }
+.checkbox-filters legend { font-size: .81rem; font-weight: 700; padding: 0 .25rem; }
+.checkbox-filters p { font-size: .78rem; margin: .4rem 0 0; }
+@media (max-width: 680px) {
+  .checkbox-filters.with-certificates { grid-template-columns: minmax(0, 1fr); }
+}
 .streaming-choices { display: flex; flex-wrap: wrap; gap: .35rem 1rem; margin-top: .3rem; }
 .service-choice { display: inline-flex; align-items: center; gap: .35rem; font-weight: 500; cursor: pointer; }
 .service-choice input { width: 1rem; min-height: 1rem; height: 1rem; margin: 0; accent-color: var(--green); }

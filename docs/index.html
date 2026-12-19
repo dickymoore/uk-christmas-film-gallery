@@ -8,8 +8,8 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https://image.tmdb.org; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="theme-color" content="#193a30">
   <title>Christmas films on UK streaming</title>
-  <link rel="stylesheet" href="gallery.css?v=2">
-  <script src="gallery.js?v=2" defer></script>
+  <link rel="stylesheet" href="gallery.css?v=3">
+  <script src="gallery.js?v=3" defer></script>
 </head>
 <body>
   <a class="skip" href="#browse">Skip to films</a>
@@ -50,14 +50,24 @@
             </select>
           </label>
         </div>
-        <fieldset class="streaming-filters">
-          <legend>Streaming services</legend>
-          <div class="streaming-choices" id="service-choices"></div>
-        </fieldset>
+        <div class="checkbox-filters" id="checkbox-filters">
+          <fieldset>
+            <legend>Streaming Services</legend>
+            <div class="streaming-choices" id="service-choices"></div>
+          </fieldset>
+          <fieldset id="certificate-filters" hidden>
+            <legend>BBFC and UK age ratings</legend>
+            <div class="streaming-choices" id="certificate-choices"></div>
+            <p>UK release listings. Check the service for the version you’ll watch.</p>
+          </fieldset>
+        </div>
         <details class="extra-filters">
           <summary>More filters</summary>
           <div class="filter-secondary">
             <label>Release year <select id="year"><option value="">Any year</option></select></label>
+            <label id="tomatometer-filter" hidden>Minimum Tomatometer
+              <input id="tomatometer" type="number" min="0" max="100" step="1" placeholder="0–100%">
+            </label>
             <label>Genre <select id="genre"><option value="">Any genre</option></select></label>
             <label>Maximum runtime
               <select id="runtime">
