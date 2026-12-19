@@ -16,7 +16,7 @@ LINKS = {
     "Rotten Tomatoes": re.compile(r"https://www\.rottentomatoes\.com/m/[a-z0-9_-]+", re.I),
     "TMDB": re.compile(r"https://www\.themoviedb\.org/movie/[1-9]\d{0,9}"),
 }
-SERVICES = ("Netflix", "Prime Video", "HBO Max")
+SERVICES = ("Netflix", "Prime Video", "HBO Max", "Disney+", "Apple TV", "NOW", "BBC iPlayer")
 POSTER = re.compile(r"https://image\.tmdb\.org/t/p/w342/[A-Za-z0-9]+\.(jpg|png|webp)")
 
 
@@ -58,6 +58,7 @@ def main():
         film["criticsOrder"] = position
 
     output = {key: source[key] for key in HEADER_FIELDS}
+    output["services"] = list(SERVICES)
     output["films"] = films
     outpath = Path(__file__).resolve().parent / "docs" / "catalogue.json"
     temporary = outpath.with_suffix(".tmp")

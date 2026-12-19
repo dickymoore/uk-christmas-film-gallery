@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Browse Christmas films streaming on Netflix, Prime Video and HBO Max in the UK.">
+  <meta name="description" content="Browse Christmas films across seven UK streaming services.">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https://image.tmdb.org; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="theme-color" content="#193a30">
   <title>Christmas films on UK streaming</title>
-  <link rel="stylesheet" href="gallery.css?v=1">
-  <script src="gallery.js?v=1" defer></script>
+  <link rel="stylesheet" href="gallery.css?v=2">
+  <script src="gallery.js?v=2" defer></script>
 </head>
 <body>
   <a class="skip" href="#browse">Skip to films</a>
@@ -18,7 +18,7 @@
       <div class="hero-copy">
         <p class="hero-label">UK streaming guide</p>
         <h1>Christmas<br>films<span>.</span></h1>
-        <p class="hero-description">Find a festive film on Netflix, Prime Video or HBO Max.</p>
+        <p class="hero-description">Find a festive film on the UK streaming services you use.</p>
         <p class="snapshot" id="snapshot"></p>
       </div>
       <div class="hero-posters" id="hero-posters" aria-hidden="true"></div>
@@ -32,12 +32,6 @@
         <div class="filter-primary">
           <label class="search">Search by title
             <input id="query" type="search" placeholder="e.g. That Christmas" autocomplete="off">
-          </label>
-          <label>UK service
-            <select id="service">
-              <option value="">All services</option>
-              <option>Netflix</option><option>Prime Video</option><option>HBO Max</option>
-            </select>
           </label>
           <label>Catalogue
             <select id="scope">
@@ -56,6 +50,10 @@
             </select>
           </label>
         </div>
+        <fieldset class="streaming-filters">
+          <legend>Streaming services</legend>
+          <div class="streaming-choices" id="service-choices"></div>
+        </fieldset>
         <details class="extra-filters">
           <summary>More filters</summary>
           <div class="filter-secondary">
@@ -87,7 +85,10 @@
           <p class="result-count" id="result-count" role="status">Loading catalogue…</p>
           <noscript><p>Enable JavaScript to browse and filter the catalogue.</p></noscript>
         </div>
-        <button class="text-button" id="reset" type="button" hidden>Clear filters</button>
+        <div class="result-actions">
+          <button class="text-button" id="show-hidden" type="button" aria-pressed="false" hidden>View hidden films</button>
+          <button class="text-button" id="reset" type="button" hidden>Clear filters</button>
+        </div>
       </div>
       <div class="gallery" id="gallery"></div>
       <div class="more"><button id="load-more" type="button" hidden>Show more films</button></div>
@@ -96,7 +97,7 @@
 
   <footer class="site-footer">
     <div class="shell footer-inner">
-      <p>UK subscription availability can change. Check the streaming service before watching.</p>
+      <p>UK availability can change. Apple TV means the streaming subscription, and NOW means its Cinema membership. Check the service before watching.</p>
       <p>The critics’ ranking orders films by their Rotten Tomatoes Tomatometer. Films without a verified score appear last. Follow the film links for the ratings.</p>
       <p>Posters and available ratings, genres and runtimes come from <a href="https://www.themoviedb.org/">TMDB</a>. This site is not endorsed or certified by TMDB.</p>
     </div>
@@ -114,6 +115,7 @@
         <h3></h3>
         <div class="services" aria-label="Available with"></div>
         <div class="title-links" aria-label="Film information"></div>
+        <button class="text-button film-visibility" type="button">Hide</button>
       </div>
     </article>
   </template>

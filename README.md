@@ -1,6 +1,6 @@
 # UK Christmas films
 
-Browse recent Christmas films on UK streaming services. The default order uses available Rotten Tomatoes critics’ scores and lists unranked films afterwards. Ties are ordered by title and release year. Film cards link to rating sources.
+Browse recent Christmas films on UK streaming services. The default order uses available Rotten Tomatoes critics’ scores and lists unranked films afterwards. Ties are ordered by title and release year. Film cards link to rating sources. The seven service checkboxes and any films hidden with the Hide button are saved in this browser. Use View hidden to restore a film.
 
 ## Refresh the public catalogue
 
