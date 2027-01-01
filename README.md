@@ -10,7 +10,7 @@ Run the metadata export and personal-use Tomatometer export from the source chec
 
     python export_public.py PATH_TO_PUBLIC_METADATA_JSON PATH_TO_LOCAL_TOMATOMETER_JSON
 
-The script writes docs/catalogue.json with catalogue metadata, title links and the critics’ sort positions. Review that file before committing. The [live Christmas films catalogue](https://dickymoore.co.uk/christmas-films/) is published through the personal site. GitHub Pages was retired on 31 December 2026. Changes here need a reviewed import and personal site deployment.
+The script writes docs/catalogue.json with catalogue metadata, title links and the critics’ sort positions. Review that file before committing. The [live Christmas films catalogue](https://dickymoore.co.uk/christmas-films/) is published through the personal site. GitHub Pages was retired on 1 January 2027. Changes here need a reviewed import and personal site deployment.
 
 Preview locally with the command below, then open http://localhost:8000.
 
